@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/music_category.dart';
 import '../track.dart';
-import '../track_detail.dart';
 
-class CategoryDetailPage extends StatefulWidget {
+class CategoryDetailPage extends StatelessWidget {
   final MusicCategory category;
   final Function(Track) onTrackTap;
 
@@ -14,30 +13,25 @@ class CategoryDetailPage extends StatefulWidget {
   });
 
   @override
-  State<CategoryDetailPage> createState() => _CategoryDetailPageState();
-}
-
-class _CategoryDetailPageState extends State<CategoryDetailPage> {
-  @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
+          // 1. SliverAppBar with Genre Image (Consistent with PlaylistPage)
           SliverAppBar(
-            expandedHeight: 300,
+            expandedHeight: 340,
             pinned: true,
+            stretch: true,
+            iconTheme: const IconThemeData(color: Colors.white),
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(
-                widget.category.genre,
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-              ),
+              stretchModes: const [StretchMode.zoomBackground, StretchMode.blurBackground],
               background: Stack(
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    widget.category.imageUrl,
+                    category.imageUrl,
                     fit: BoxFit.cover,
                   ),
                   const DecoratedBox(
@@ -45,114 +39,103 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Colors.black54],
+                        colors: [Colors.transparent, Colors.black],
                       ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 20,
+                    left: 20,
+                    right: 20,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          category.genre,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${category.numberOfTracks} available in this genre',
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.8),
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
+          // 2. Action Section
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Row(
                 children: [
-                  Text(
-                    'Explore ${widget.category.genre} Music',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                  const Icon(Icons.favorite_border, color: Colors.grey),
+                  const SizedBox(width: 20),
+                  const Icon(Icons.download_for_offline_outlined, color: Colors.grey),
+                  const SizedBox(width: 20),
+                  const Icon(Icons.more_vert, color: Colors.grey),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => onTrackTap(category.tracks.first),
+                    icon: const Icon(Icons.shuffle, color: Colors.grey),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${widget.category.numberOfTracks} available in this genre',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Colors.grey,
-                        ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () {
+                      if (category.tracks.isNotEmpty) {
+                        onTrackTap(category.tracks.first);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.play_arrow_rounded, size: 32, color: Colors.white),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  const Divider(),
                 ],
               ),
             ),
           ),
+          // 3. List Section for Tracks
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: screenWidth > 700 ? 2 : 1,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 3,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final track = widget.category.tracks[index];
-                  return _buildTrackGridItem(context, track);
+                  final track = category.tracks[index];
+                  return ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Image.asset(track.imageUrl, width: 50, height: 50, fit: BoxFit.cover),
+                    ),
+                    title: Text(
+                      track.label,
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    subtitle: Text(track.artist, style: const TextStyle(fontSize: 13)),
+                    trailing: const Icon(Icons.more_vert, size: 20, color: Colors.grey),
+                    onTap: () => onTrackTap(track),
+                  );
                 },
-                childCount: widget.category.tracks.length,
+                childCount: category.tracks.length,
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
-      ),
-    );
-  }
-
-  Widget _buildTrackGridItem(BuildContext context, Track track) {
-    return InkWell(
-      onTap: () {
-        widget.onTrackTap(track);
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => TrackDetail(track: track),
-          ),
-        );
-      },
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
-              child: Image.asset(
-                track.imageUrl,
-                width: 80,
-                height: 80,
-                fit: BoxFit.cover,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.play_circle_fill, color: Colors.deepOrange, size: 32),
-            const SizedBox(width: 12),
-          ],
-        ),
       ),
     );
   }

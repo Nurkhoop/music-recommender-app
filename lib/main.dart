@@ -1,49 +1,121 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'constants.dart';
+import 'screens/screens.dart';
+import 'models/models.dart';
 import 'home.dart';
 
 void main() {
-  runApp(const RecipesApp());
+  runApp(const MusicStoreApp());
 }
 
-class RecipesApp extends StatefulWidget {
-  const RecipesApp({super.key});
+class CustomScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad
+      };
+}
+
+class MusicStoreApp extends StatefulWidget {
+  const MusicStoreApp({super.key});
 
   @override
-  State<RecipesApp> createState() => _RecipesAppState();
+  State<MusicStoreApp> createState() => _MusicStoreAppState();
 }
 
-class _RecipesAppState extends State<RecipesApp> {
-  ThemeMode _themeMode = ThemeMode.light;
+class _MusicStoreAppState extends State<MusicStoreApp> {
+  ThemeMode themeMode = ThemeMode.light;
+  ColorSelection colorSelected = ColorSelection.pink;
 
-  void _toggleTheme() {
+  final YummyAuth _auth = YummyAuth();
+  final CartManager _cartManager = CartManager();
+  final OrderManager _orderManager = OrderManager();
+
+  late final _router = GoRouter(
+    initialLocation: '/login',
+    redirect: _appRedirect,
+    routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) =>
+          LoginPage(
+              onLogIn: (Credentials credentials) async {
+            _auth
+                .signIn(credentials.username, credentials.password)
+                .then((_) => context.go('/0'));
+          })),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) => CheckoutPage(
+          cartManager: _cartManager,
+          didUpdate: () => setState(() {}),
+          onSubmit: (order) {
+            _orderManager.addOrder(order);
+            context.go('/3'); // Go to Orders tab
+          },
+        ),
+      ),
+      GoRoute(
+          path: '/:tab',
+          builder: (context, state) {
+            return Home(
+              auth: _auth,
+              cartManager: _cartManager,
+              ordersManager: _orderManager,
+              changeTheme: changeThemeMode,
+              changeColor: changeColor,
+              colorSelected: colorSelected,
+              tab: int.tryParse(
+                state.pathParameters['tab'] ?? '') ?? 0);
+          },
+      ),
+    ],
+  );
+
+  Future<String?> _appRedirect(
+      BuildContext context, GoRouterState state) async {
+    final loggedIn = await _auth.loggedIn;
+    final isOnLoginPage = state.matchedLocation == '/login';
+
+    if (!loggedIn) {
+      return '/login';
+    } else if (loggedIn && isOnLoginPage) {
+      return '/0';
+    }
+    return null;
+  }
+
+  void changeThemeMode(bool useLightMode) {
     setState(() {
-      _themeMode = _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+      themeMode = useLightMode ? ThemeMode.light : ThemeMode.dark;
+    });
+  }
+
+  void changeColor(int value) {
+    setState(() {
+      colorSelected = ColorSelection.values[value];
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'Recipe Calculator',
-      themeMode: _themeMode,
+      routerConfig: _router,
+      scrollBehavior: CustomScrollBehavior(),
+      themeMode: themeMode,
       theme: ThemeData(
+        colorSchemeSeed: colorSelected.color,
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepOrange,
-          brightness: Brightness.light,
-        ),
+        brightness: Brightness.light,
       ),
       darkTheme: ThemeData(
+        colorSchemeSeed: colorSelected.color,
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepOrange,
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: Home(
-        toggleTheme: _toggleTheme,
-        isDarkMode: _themeMode == ThemeMode.dark,
+        brightness: Brightness.dark,
       ),
     );
   }
